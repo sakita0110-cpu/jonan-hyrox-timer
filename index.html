@@ -1,0 +1,277 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>城南ハイロックス練習タイマー</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* Layout: 道場の壁に立てかけて遠くから読む一画面タイマー。巨大な残り秒数＋今の役割、下に操作と設定 */
+:root{
+  --bg:#111110; --panel:#1c1c1a; --line:#34332e; --ink:#f4f2ea; --muted:#9d9a8f;
+  --yel:#f5c518; --yel-ink:#141200; --run:#b9a6e8; --rest:#7fb8a4; --move:#5d5b54;
+  --digits:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);margin:0}
+.wrap{max-width:980px;margin:0 auto;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;
+  padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(18px,3.4vw,24px);font-weight:900;letter-spacing:.02em}
+h1 span{color:var(--yel)}
+.total{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px clamp(14px,3vw,28px) 22px;display:flex;flex-direction:column;gap:14px;transition:border-color .2s}
+.stage.work{border-color:var(--yel)}
+.stage.move{border-color:var(--move)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.where{font-size:clamp(16px,3.2vw,22px);font-weight:700}
+.where b{font-family:var(--digits);font-size:1.6em;color:var(--yel);font-weight:800;margin-right:2px}
+.phase{font-weight:900;font-size:clamp(15px,3vw,20px);padding:4px 14px;border-radius:999px;background:var(--move);color:var(--ink)}
+.stage.work .phase{background:var(--yel);color:var(--yel-ink)}
+
+.time{font-family:var(--digits);font-weight:800;font-variant-numeric:tabular-nums;line-height:.9;text-align:center;
+  font-size:clamp(120px,34vw,330px);letter-spacing:-.01em;margin:4px 0}
+.stage.work .time{color:var(--yel)}
+.stage.idle .time{color:var(--ink)}
+.stage.warn .time{animation:pulse 1s steps(2) infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.stage.warn .time{animation:none}}
+
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.role{border-radius:10px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#262622;min-width:0}
+.role .what{font-size:clamp(15px,2.8vw,19px);font-weight:700}
+.role .who{font-family:var(--digits);font-weight:800;font-size:clamp(34px,7vw,52px);line-height:1}
+.role.r-work{background:var(--yel);color:var(--yel-ink)}
+.role.r-run{background:var(--run);color:#1b1430}
+.role.r-rest{background:var(--rest);color:#0f241d}
+.role.r-move{background:#2b2b27;color:var(--ink);grid-column:1/-1;justify-content:center;text-align:center}
+.role.r-move .what{font-size:clamp(18px,3.6vw,26px);font-weight:900}
+
+.bar{display:flex;gap:4px;height:12px}
+.seg{position:relative;background:#2a2a26;border-radius:4px;overflow:hidden}
+.seg i{position:absolute;inset:0 auto 0 0;width:0;background:var(--muted)}
+.seg.w i{background:var(--yel)}
+.next{color:var(--muted);font-size:15px;text-align:center;min-height:1.4em}
+.next b{color:var(--ink)}
+
+.controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+button{font:inherit;font-weight:900;border-radius:12px;border:1px solid var(--line);background:#24241f;color:var(--ink);padding:16px 10px;font-size:18px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.primary{background:var(--yel);color:var(--yel-ink);border-color:var(--yel);font-size:22px}
+button:disabled{opacity:.4;cursor:not-allowed}
+
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+summary{cursor:pointer;padding:14px 16px;font-weight:700;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"＋";color:var(--muted)}
+details[open] summary::after{content:"－"}
+.set{padding:0 16px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.set label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.set input,.set select{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:#141413;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-variant-numeric:tabular-nums}
+.set .row{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.set .row button{padding:10px 14px;font-size:15px;font-weight:700}
+.set .chk{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+.set .chk input{width:20px;height:20px}
+.help{color:var(--muted);font-size:13.5px;line-height:1.7;margin:0;padding:0 16px 16px}
+.help b{color:var(--ink)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><span>城南ハイロックス</span> 練習タイマー</h1>
+    <div class="total" id="total"></div>
+  </header>
+
+  <section class="stage idle" id="stage" aria-live="polite">
+    <div class="top">
+      <div class="where" id="where"></div>
+      <div class="phase" id="phase">待機中</div>
+    </div>
+    <div class="time" id="time">0:45</div>
+    <div class="roles" id="roles"></div>
+    <div class="bar" id="bar"></div>
+    <div class="next" id="next"></div>
+  </section>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">スタート</button>
+    <button id="skip" type="button">次へ</button>
+    <button id="reset" type="button">リセット</button>
+  </div>
+
+  <details id="setbox">
+    <summary>設定（いまは 45秒・45秒・30秒）</summary>
+    <div class="set">
+      <label for="cfgN">組の人数
+        <select id="cfgN"><option value="1">1人</option><option value="2" selected>2人1組</option><option value="3">3人1組</option></select>
+      </label>
+      <label for="cfgWork">1人の持ち時間（秒）<input id="cfgWork" type="number" min="10" max="300" step="5" value="45" inputmode="numeric"></label>
+      <label for="cfgMove">移動（秒）<input id="cfgMove" type="number" min="0" max="180" step="5" value="30" inputmode="numeric"></label>
+      <label for="cfgRounds">1周の場所の数<input id="cfgRounds" type="number" min="1" max="30" step="1" value="9" inputmode="numeric"></label>
+      <label class="chk" for="cfgTick"><input id="cfgTick" type="checkbox" checked>残り3秒で「ピッ、ピッ、ピッ」</label>
+      <div class="row">
+        <button id="preset2" type="button">2人1組（45・45・30）</button>
+        <button id="preset3" type="button">3人1組（45・45・45・30）</button>
+        <button id="beepTest" type="button">音のテスト</button>
+      </div>
+    </div>
+  </details>
+
+  <p class="help">
+    <b>合図</b>：場所のスタートは長い笛「ピーッ」、交代は「ピッ」1回、移動は「ピッピッ」2回、止めるまで、ずっとくり返します。<br>
+    先に種目をする人は、場所ごとに自動で入れ替わります。音を大きくしたいときは、Bluetoothスピーカーにつないでください。画面を閉じると止まることがあるので、スマホはつけたまま置いてください。
+  </p>
+</div>
+
+<script>
+(function(){
+  var NAMES=['A','B','C'];
+  var cfg={n:2,work:45,move:30,rounds:9,tick:true};
+  try{var sv=JSON.parse(localStorage.getItem('jonan-timer'));if(sv&&typeof sv==='object'){for(var k in cfg){if(k in sv)cfg[k]=sv[k]}}}catch(e){}
+  var $=function(id){return document.getElementById(id)};
+  var el={stage:$('stage'),where:$('where'),phase:$('phase'),time:$('time'),roles:$('roles'),bar:$('bar'),next:$('next'),go:$('go'),skip:$('skip'),reset:$('reset'),total:$('total')};
+  var inN=$('cfgN'),inW=$('cfgWork'),inM=$('cfgMove'),inR=$('cfgRounds'),inT=$('cfgTick');
+
+  // ---------- timeline ----------
+  var plan=[], totalSec=0;
+  function build(){
+    plan=[]; var t=0;
+    for(var r=0;r<cfg.rounds;r++){
+      var starter=r%Math.max(1,cfg.n);
+      for(var k=0;k<cfg.n;k++){plan.push({type:'work',r:r,k:k,starter:starter,start:t,dur:cfg.work});t+=cfg.work}
+      if(cfg.move>0){plan.push({type:'move',r:r,start:t,dur:cfg.move});t+=cfg.move}
+    }
+    totalSec=t;
+  }
+  function mod(a,b){return ((a%b)+b)%b}
+  function rolesOf(p){
+    var n=cfg.n;
+    if(n===1) return p.k===0?[['ラン','',' r-run']]:[];
+    var doer=mod(p.starter-p.k,n), out=[['種目',NAMES[doer],' r-work']];
+    if(n>=2) out.push(['ラン',NAMES[mod(doer+1,n)],' r-run']);
+    if(n>=3) out.push(['休み・数える',NAMES[mod(doer+2,n)],' r-rest']);
+    return out;
+  }
+  function singleRole(p){ return p.k===0?'ラン':'種目' }
+  function fmt(s){s=Math.max(0,Math.ceil(s));var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x}
+  function phaseLabel(p){
+    if(p.type==='move') return '移動';
+    if(cfg.n===1) return singleRole(p);
+    return p.k===0?'スタート':'交代'+(cfg.n>2?' '+p.k:'');
+  }
+
+  // ---------- sound ----------
+  var ac=null;
+  function audio(){ if(!ac){ try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){} } if(ac&&ac.state==='suspended')ac.resume(); return ac }
+  function tone(at,len,freq,vol){
+    if(!ac) return;
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.type='square'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0,at); g.gain.linearRampToValueAtTime(vol,at+0.01);
+    g.gain.setValueAtTime(vol,at+len-0.03); g.gain.linearRampToValueAtTime(0,at+len);
+    o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at+len+0.02);
+  }
+  var SND={
+    long:function(){var t=ac.currentTime;tone(t,0.9,1250,0.5)},
+    one:function(){var t=ac.currentTime;tone(t,0.28,1250,0.5)},
+    two:function(){var t=ac.currentTime;tone(t,0.22,1250,0.5);tone(t+0.34,0.22,1250,0.5)},
+    tick:function(){var t=ac.currentTime;tone(t,0.09,880,0.28)},
+    end:function(){var t=ac.currentTime;tone(t,0.7,1250,0.5);tone(t+0.95,0.7,1250,0.5);tone(t+1.9,1.1,1250,0.5)}
+  };
+  function play(name){ if(audio()) try{SND[name]()}catch(e){} }
+
+  // ---------- run state ----------
+  var running=false, startedAt=0, base=0, raf=null, lastKey=-1, lastTick=-1, wake=null;
+  function elapsed(){ return base+(running?(performance.now()-startedAt)/1000:0) }
+  function idxAt(t){ for(var i=0;i<plan.length;i++){ if(t<plan[i].start+plan[i].dur) return i } return plan.length-1 }
+  function locate(t){
+    var lap=Math.floor(t/totalSec), tt=t-lap*totalSec, i=idxAt(tt), p=plan[i];
+    var gr=lap*cfg.rounds+p.r;
+    return {lap:lap,i:i,p:p,tt:tt,starter:gr%Math.max(1,cfg.n),key:lap*plan.length+i};
+  }
+  function cueFor(p){ if(p.type==='move') return 'two'; return p.k===0?'long':'one' }
+
+  function render(){
+    var t=elapsed(), L=locate(t), p=L.p, left=p.start+p.dur-L.tt;
+    if(running && L.key!==lastKey){ play(cueFor(p)); lastKey=L.key; lastTick=-1 }
+    var sec=Math.ceil(left);
+    if(running && cfg.tick && sec<=3 && sec>=1 && sec!==lastTick){ lastTick=sec; if(left<p.dur-0.5) play('tick') }
+    el.time.textContent=fmt(left);
+    var started=(t>0||running);
+    el.stage.className='stage '+(!started?'idle':p.type)+(started&&sec<=3?' warn':'');
+    el.where.innerHTML='<b>'+(p.r+1)+'</b>/ '+cfg.rounds+' か所目'+(L.lap>0?'　<span style="color:var(--muted)">'+(L.lap+1)+'周目</span>':'');
+    el.phase.textContent=started?phaseLabel(p):'待機中';
+    var q0=Object.assign({},p,{starter:L.starter});
+    var h='';
+    if(p.type==='move'){ h='<div class="role r-move"><span class="what">道具を戻して、次の場所へ</span></div>' }
+    else if(cfg.n===1){ var rr=singleRole(p); h='<div class="role '+(rr==='ラン'?'r-run':'r-work')+'"><span class="what">'+rr+'</span><span class="who">'+(rr==='ラン'?'RUN':'GO')+'</span></div>' }
+    else { rolesOf(q0).forEach(function(x){ h+='<div class="role'+x[2]+'"><span class="what">'+x[0]+'</span><span class="who">'+x[1]+'</span></div>' }) }
+    el.roles.innerHTML=h;
+    var N=locate(t+(left+0.001)), q=N.p;
+    if(q.type==='move') el.next.innerHTML='次：<b>移動</b>（'+cfg.move+'秒）';
+    else if(q.k===0) el.next.innerHTML='次：<b>'+(q.r+1)+'か所目</b>'+(N.lap>L.lap?'（'+(N.lap+1)+'周目）':'')+(cfg.n>1?'　先に種目は <b>'+NAMES[N.starter]+'</b>':'');
+    else el.next.innerHTML='次：<b>交代</b>'+(cfg.n>1?'（種目は <b>'+NAMES[mod(N.starter-q.k,cfg.n)]+'</b>）':'（種目）');
+    el.total.textContent='1周 '+fmt(totalSec)+(started?'　経過 '+fmt(t):'');
+    drawBar(p,L.tt);
+  }
+  function drawBar(p,t){
+    var segs=plan.filter(function(x){return x.r===p.r});
+    var h=''; segs.forEach(function(s){ var f=Math.max(0,Math.min(1,(t-s.start)/s.dur)); h+='<div class="seg'+(s.type==='work'?' w':'')+'" style="flex:'+s.dur+'"><i style="width:'+(f*100).toFixed(1)+'%"></i></div>' });
+    el.bar.innerHTML=h;
+  }
+  function loop(){ render(); if(running) raf=requestAnimationFrame(loop) }
+  // keep sounding when the frame is throttled
+  setInterval(function(){ if(running) render() },200);
+
+  function start(){
+    audio();
+    running=true; startedAt=performance.now(); lastKey=(base>0)?locate(base).key:-1;
+    el.go.textContent='一時停止'; lockInputs(true); requestWake(); loop();
+  }
+  function stop(){
+    if(running){ base=elapsed() } running=false; cancelAnimationFrame(raf);
+    el.go.textContent='再開'; releaseWake(); render();
+  }
+  function resetAll(){
+    running=false; cancelAnimationFrame(raf); base=0; lastKey=-1; lastTick=-1;
+    el.go.textContent='スタート'; lockInputs(false); releaseWake(); render();
+  }
+  function skip(){
+    var t=elapsed(), L=locate(t);
+    base=L.lap*totalSec+L.p.start+L.p.dur+0.001; if(running) startedAt=performance.now(); lastTick=-1;
+    if(!running) lastKey=-1; render();
+  }
+  el.go.addEventListener('click',function(){ running?stop():start() });
+  el.skip.addEventListener('click',skip);
+  el.reset.addEventListener('click',resetAll);
+
+  // ---------- wake lock ----------
+  function requestWake(){ try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){wake=w}).catch(function(){}) }catch(e){} }
+  function releaseWake(){ try{ if(wake){wake.release();wake=null} }catch(e){} }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&running) requestWake() });
+
+  // ---------- settings ----------
+  function lockInputs(on){ [inN,inW,inM,inR].forEach(function(x){x.disabled=on}) }
+  function syncInputs(){ inN.value=cfg.n; inW.value=cfg.work; inM.value=cfg.move; inR.value=cfg.rounds; inT.checked=!!cfg.tick }
+  function clampNum(v,a,b,d){ v=parseInt(v,10); if(isNaN(v)) return d; return Math.max(a,Math.min(b,v)) }
+  function apply(){
+    cfg.n=clampNum(inN.value,1,3,2); cfg.work=clampNum(inW.value,10,300,45); cfg.move=clampNum(inM.value,0,180,30);
+    cfg.rounds=clampNum(inR.value,1,30,9); cfg.tick=inT.checked;
+    try{localStorage.setItem('jonan-timer',JSON.stringify(cfg))}catch(e){}
+    build(); summary(); resetAll();
+  }
+  function summary(){
+    var parts=[]; for(var i=0;i<cfg.n;i++) parts.push(cfg.work); if(cfg.move>0) parts.push(cfg.move);
+    $('setbox').querySelector('summary').textContent='設定（いまは '+parts.join('秒・')+'秒、1周'+cfg.rounds+'か所をくり返し）';
+  }
+  [inN,inW,inM,inR,inT].forEach(function(x){ x.addEventListener('change',apply) });
+  $('preset2').addEventListener('click',function(){ cfg.n=2;cfg.work=45;cfg.move=30;cfg.rounds=9; syncInputs(); apply() });
+  $('preset3').addEventListener('click',function(){ cfg.n=3;cfg.work=45;cfg.move=30;cfg.rounds=9; syncInputs(); apply() });
+  $('beepTest').addEventListener('click',function(){ audio(); play('long'); setTimeout(function(){play('one')},1300); setTimeout(function(){play('two')},2100) });
+
+  syncInputs(); build(); summary(); render();
+})();
+</script>
+
+</body></html>
